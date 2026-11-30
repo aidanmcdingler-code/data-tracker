@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today · Crypto Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <h1>Today</h1>
+  <p class="sub">The latest daily run: prices for the coins I track at CoinGecko and Kraken, and what moved since the previous run.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Days with a successful run</div><div class="value" id="s-days">–</div></div>
+    <div class="stat"><div class="label">Items in the latest run</div><div class="value" id="s-items">–</div></div>
+    <div class="stat"><div class="label">New today (appeared)</div><div class="value" id="s-new">–</div></div>
+    <div class="stat"><div class="label">Gone today (disappeared)</div><div class="value" id="s-gone">–</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Last run</h2>
+    <p id="run-time" class="muted">Loading…</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Source</th><th>Status</th><th class="num">Items</th></tr></thead>
+      <tbody id="sources"></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>Biggest moves since the previous run</h2>
+    <p class="muted" id="moves-note">Move = percent change in price from the previous run to the latest run, ranked by size (top 10).</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>Item</th><th>Source</th><th class="num">Old price</th><th class="num">New price</th><th class="num">Move</th></tr></thead>
+      <tbody id="moves"></tbody>
+    </table></div>
+    <div id="appeared-gone" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h2>Latest values of every item</h2>
+    <p class="muted" id="values-note">Each value shows its change since the previous run underneath.</p>
+    <div class="table-wrap"><table>
+      <thead id="values-head"></thead>
+      <tbody id="values"></tbody>
+    </table></div>
+  </div>
+</main>
+<footer>Data: CoinGecko and Kraken public JSON APIs, downloaded daily by GitHub Actions. Every number on this page is computed in your browser from data/history.csv and data/status.json.</footer>
+<script src="assets/js/common.js"></script>
+<script>
+DT.nav("index.html");
+const $ = id => document.getElementById(id);
+DT.load().then(({ status, history }) => {
+  $("s-days").textContent = DT.fmtInt(status.days_with_success);
+  $("s-items").textContent = DT.fmtInt(status.items);
+  $("s-new").textContent = DT.fmtInt(status.new_today);
+  $("s-gone").textContent = DT.fmtInt(status.gone_today);
+  const ok = status.sources.filter(s => s.ok).length;
+  $("run-time").textContent = `${DT.fmtRunTime(status.run_time)} · ${ok} of ${status.sources.length} sources returned data · tracking since ${status.first_run_date}`;
+  $("sources").innerHTML = status.sources.map(s =>
+    `<tr><td>${DT.esc(s.name)}</td><td class="${s.ok ? "ok" : "fail"}">${s.ok ? "OK" : "Failed"}</td><td class="num">${DT.fmtInt(s.count)}</td></tr>`).join("");
+
+  const all = DT.dates(history);
+  if (!all.length) { $("values").innerHTML = '<tr><td class="muted">No data yet.</td></tr>'; return; }
+  const latest = all[all.length - 1];
+  const c = DT.compare(history, latest);
+
+  // Biggest moves.
+  if (!c.prev) {
+    $("moves-note").textContent = `This is the first day of data (${latest}), so there is no previous run to compare with yet. Moves will appear after the next run.`;
+    $("moves").innerHTML = '<tr><td colspan="6" class="muted">No moves yet.</td></tr>';
+  } else {
+    $("moves-note").textContent = `Move = percent change in price from the previous run (${c.prev}) to the latest run (${latest}), ranked by size (top ${DT.TOP_N}).`;
+    $("moves").innerHTML = c.top.map((m, i) => `<tr><td>${i + 1}</td><td>${DT.esc(m.item)}</td><td>${DT.esc(m.source)}</td>
+      <td class="num">${DT.fmtUsd(m.old_price)}</td><td class="num">${DT.fmtUsd(m.new_price)}</td>
+      <td class="num ${DT.cls(m.move_pct)}">${DT.fmtPct(m.move_pct)}</td></tr>`).join("")
+      || '<tr><td colspan="6" class="muted">No item has a price on both days.</td></tr>';
+  }
+  const names = list => list.length ? list.map(r => DT.esc(r.item)).join(", ") : "none";
+  $("appeared-gone").innerHTML = `<p>Appeared since the previous run: ${names(c.appeared)}.<br>Disappeared since the previous run: ${names(c.disappeared)}.</p>`;
+
+  // Latest values of every item, each with its change since the previous run.
+  $("values-note").textContent = c.prev
+    ? `Values from the latest run (${latest}). Underneath each value is its change since the previous run (${c.prev}): percent for amounts, points for the 24h change, and places for the rank.`
+    : `Values from the first run (${latest}). Changes since the previous run will show from the next run on.`;
+  $("values-head").innerHTML = `<tr><th>Item</th><th>Source</th>${DT.NUMERIC.map(n => `<th class="num">${n.label}</th>`).join("")}</tr>`;
+  const rows = [...c.today.values()].sort((a, b) => a.source.localeCompare(b.source) ||
+    (a.market_cap_rank ?? 1e9) - (b.market_cap_rank ?? 1e9) || a.item.localeCompare(b.item));
+  $("values").innerHTML = rows.map(r => {
+    const old = c.before.get(r.item_id);
+    const cells = DT.NUMERIC.map(n => {
+      const ch = DT.change(n, r, old);
+      const sub = c.prev ? `<span class="chg ${ch ? ch.dir : "flat"}">${ch ? ch.text : "–"}</span>` : "";
+      return `<td class="num">${DT.fmt(r[n.key], n.fmt)}${sub}</td>`;
+    }).join("");
+    return `<tr><td>${DT.esc(r.item)}<span class="tag">${DT.esc(r.symbol)}</span></td><td>${DT.esc(r.source)}</td>${cells}</tr>`;
+  }).join("");
+}).catch(DT.showError);
+</script>
+</body>
+</html>

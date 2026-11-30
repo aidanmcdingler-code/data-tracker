@@ -1,0 +1,78 @@
+/* One set of fonts and colors for all three pages. */
+:root {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --panel-2: #1c2330;
+  --line: #2a3240;
+  --ink: #e6edf3;
+  --ink-2: #9aa7b6;
+  --accent: #f0b429;
+  --up: #2fbf71;
+  --down: #f2545b;
+  --blue: #4f8cff;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+a { color: var(--blue); }
+
+.nav { position: sticky; top: 0; z-index: 10; background: rgba(13, 17, 23, 0.95); border-bottom: 1px solid var(--line); }
+.nav-inner { max-width: 1200px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.brand { font-weight: 800; color: var(--ink); text-decoration: none; letter-spacing: 0.3px; }
+.brand span { color: var(--accent); }
+.nav-links { display: flex; gap: 4px; }
+.nav-links a { color: var(--ink-2); text-decoration: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; }
+.nav-links a:hover { color: var(--ink); background: var(--panel-2); }
+.nav-links a.active { color: var(--bg); background: var(--accent); }
+.nav-meta { margin-left: auto; color: var(--ink-2); font-size: 13px; }
+.offline-badge { margin-left: 8px; padding: 2px 8px; border-radius: 10px; background: var(--down); color: #fff; font-size: 12px; }
+
+main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 40px; }
+h1 { margin: 0 0 4px; font-size: 28px; }
+h2 { margin: 0 0 8px; font-size: 19px; }
+.sub, .muted { color: var(--ink-2); }
+.sub { margin: 0 0 20px; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat .label { color: var(--ink-2); font-size: 13px; }
+.stat .value { font-size: 28px; font-weight: 800; font-family: var(--mono); }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--ink); }
+td.num, th.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.chg { display: block; font-size: 12px; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--ink-2); }
+.ok { color: var(--up); font-weight: 600; }
+.fail { color: var(--down); font-weight: 600; }
+.tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--panel-2); color: var(--ink-2); font-size: 11px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.controls label { display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); font-size: 13px; }
+select, input[type="search"], input[type="number"], button {
+  font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+.star { background: none; border: none; font-size: 18px; color: var(--line); padding: 0 4px; }
+.star.on { color: var(--accent); }
+
+.picker { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 160px; overflow-y: auto; padding: 8px; background: var(--panel-2); border-radius: 8px; }
+.picker label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink); }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.chart-box { position: relative; height: 280px; }
+.chart-card h3 { margin: 0 0 6px; font-size: 15px; }
+.finding p { margin: 0 0 10px; }
+.how { color: var(--ink-2); font-size: 13px; }
+
+footer { max-width: 1200px; margin: 0 auto; padding: 0 20px 30px; color: var(--ink-2); font-size: 13px; }
