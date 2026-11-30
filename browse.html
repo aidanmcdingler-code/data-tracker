@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browse · Crypto Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <h1>Browse</h1>
+  <p class="sub">The latest values for every item. Filter, search, sort by any number, and star items to keep them on your shortlist (saved in this browser).</p>
+
+  <div class="card">
+    <div class="controls">
+      <label>Source <select id="f-source"><option value="">All sources</option></select></label>
+      <label>Symbol <select id="f-symbol"><option value="">All symbols</option></select></label>
+      <label>24h change
+        <select id="f-change">
+          <option value="">Any</option>
+          <option value="up">Up</option>
+          <option value="down">Down</option>
+          <option value="none">Not reported</option>
+        </select>
+      </label>
+      <label>Search item names <input id="f-search" type="search" placeholder="e.g. bitcoin"></label>
+      <label>Sort by <select id="f-sort"></select></label>
+      <label>&nbsp;<span><input type="checkbox" id="f-starred"> Shortlist only</span></label>
+      <label>&nbsp;<button type="button" id="reset">Reset</button></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="muted" id="count">Loading…</p>
+    <div class="table-wrap"><table>
+      <thead id="head"></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="muted">Click a column heading to sort by it; click again to reverse. Items with no value for the sort column are listed last.</p>
+  </div>
+</main>
+<footer>Every number on this page is computed in your browser from data/history.csv (the latest date in the history).</footer>
+<script src="assets/js/common.js"></script>
+<script>
+DT.nav("browse.html");
+const $ = id => document.getElementById(id);
+const STAR_KEY = "crypto-tracker-shortlist";
+let shortlist = new Set(JSON.parse(localStorage.getItem(STAR_KEY) || "[]"));
+let latestRows = [], latestDate = "";
+
+// Sort options: every numeric column, high to low and low to high, plus the item name.
+const sortSel = $("f-sort");
+sortSel.innerHTML = DT.NUMERIC.map(n =>
+  `<option value="${n.key}:desc">${n.label}: high to low</option><option value="${n.key}:asc">${n.label}: low to high</option>`).join("") +
+  `<option value="item:asc">Item name: A to Z</option><option value="item:desc">Item name: Z to A</option>`;
+sortSel.value = "market_cap_usd:desc";
+
+function filtered() {
+  const src = $("f-source").value, sym = $("f-symbol").value, chg = $("f-change").value;
+  const q = $("f-search").value.trim().toLowerCase();
+  const starredOnly = $("f-starred").checked;
+  const rows = latestRows.filter(r =>
+    (!src || r.source === src) && (!sym || r.symbol === sym) &&
+    (!chg || (chg === "none" ? r.change_24h_pct == null : chg === "up" ? r.change_24h_pct > 0 : r.change_24h_pct < 0)) &&
+    (!q || r.item.toLowerCase().includes(q)) && (!starredOnly || shortlist.has(r.item_id)));
+  const [key, dir] = sortSel.value.split(":");
+  const sign = dir === "asc" ? 1 : -1;
+  rows.sort((a, b) => {
+    if (key === "item") return sign * a.item.localeCompare(b.item);
+    const x = a[key], y = b[key];
+    if (x == null && y == null) return a.item_id.localeCompare(b.item_id);
+    if (x == null) return 1;   // empty values go last in both directions
+    if (y == null) return -1;
+    return sign * (x - y) || a.item_id.localeCompare(b.item_id);
+  });
+  return rows;
+}
+
+function render() {
+  const rows = filtered();
+  const [key, dir] = sortSel.value.split(":");
+  const arrow = k => k === key ? (dir === "asc" ? " ▲" : " ▼") : "";
+  $("head").innerHTML = `<tr><th></th><th class="sortable" data-key="item">Item${arrow("item")}</th><th>Source</th>` +
+    DT.NUMERIC.map(n => `<th class="num sortable" data-key="${n.key}">${n.label}${arrow(n.key)}</th>`).join("") + "</tr>";
+  $("count").textContent = `${rows.length} of ${latestRows.length} items · latest values from ${latestDate} · ${shortlist.size} on your shortlist`;
+  $("rows").innerHTML = rows.map(r => `<tr>
+      <td><button class="star ${shortlist.has(r.item_id) ? "on" : ""}" data-id="${DT.esc(r.item_id)}" title="Save to shortlist" aria-label="Save ${DT.esc(r.item)} to shortlist">★</button></td>
+      <td>${DT.esc(r.item)}<span class="tag">${DT.esc(r.symbol)}</span></td><td>${DT.esc(r.source)}</td>
+      ${DT.NUMERIC.map(n => `<td class="num ${n.fmt === "pct" ? DT.cls(r[n.key]) : ""}">${DT.fmt(r[n.key], n.fmt)}</td>`).join("")}
+    </tr>`).join("") || `<tr><td colspan="${DT.NUMERIC.length + 3}" class="muted">No items match these filters.</td></tr>`;
+}
+
+DT.load().then(({ history }) => {
+  const all = DT.dates(history);
+  latestDate = all[all.length - 1] || "";
+  latestRows = history.filter(r => r.date === latestDate);
+  const opts = (sel, values) => sel.insertAdjacentHTML("beforeend",
+    values.map(v => `<option value="${DT.esc(v)}">${DT.esc(v)}</option>`).join(""));
+  opts($("f-source"), [...new Set(latestRows.map(r => r.source))].sort());
+  opts($("f-symbol"), [...new Set(latestRows.map(r => r.symbol))].sort());
+  render();
+}).catch(DT.showError);
+
+for (const id of ["f-source", "f-symbol", "f-change", "f-search", "f-sort", "f-starred"]) $(id).addEventListener("input", render);
+$("head").addEventListener("click", e => {
+  const th = e.target.closest("th.sortable"); if (!th) return;
+  const [key, dir] = sortSel.value.split(":");
+  const k = th.dataset.key;
+  sortSel.value = k === key ? `${k}:${dir === "asc" ? "desc" : "asc"}` : `${k}:${k === "item" ? "asc" : "desc"}`;
+  render();
+});
+$("rows").addEventListener("click", e => {
+  const b = e.target.closest(".star"); if (!b) return;
+  const id = b.dataset.id;
+  shortlist.has(id) ? shortlist.delete(id) : shortlist.add(id);
+  localStorage.setItem(STAR_KEY, JSON.stringify([...shortlist]));
+  render();
+});
+$("reset").addEventListener("click", () => {
+  for (const id of ["f-source", "f-symbol", "f-change", "f-search"]) $(id).value = "";
+  $("f-starred").checked = false; sortSel.value = "market_cap_usd:desc"; render();
+});
+</script>
+</body>
+</html>
