@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trends · Crypto Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main>
+  <h1>Trends</h1>
+  <p class="sub" id="intro">A report on the history the tracker has built. Every number on this page is computed in your browser from data/history.csv, so the page changes as the history grows.</p>
+
+  <section class="card">
+    <h2>Every value over the days</h2>
+    <p class="muted">One chart for each numeric column of the history file. Pick the items to show; the same items are drawn on every chart.</p>
+    <div class="controls" style="margin-bottom:10px">
+      <label>Scale
+        <select id="scale">
+          <option value="raw">Actual values</option>
+          <option value="index">Indexed (each item's first day = 100)</option>
+        </select>
+      </label>
+      <label>&nbsp;<button type="button" id="pick-top">Top 5 by market cap</button></label>
+      <label>&nbsp;<button type="button" id="pick-all">All items</button></label>
+      <label>&nbsp;<button type="button" id="pick-none">None</button></label>
+    </div>
+    <div class="picker" id="picker"></div>
+    <div class="chart-grid" id="value-charts" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card finding">
+    <h2 id="h1">Rise and fall since the first run</h2>
+    <p id="p1"></p><p class="how" id="m1"></p>
+    <div class="chart-box"><canvas id="c1"></canvas></div>
+  </section>
+
+  <section class="card finding">
+    <h2 id="h2">The biggest single move</h2>
+    <p id="p2"></p><p class="how" id="m2"></p>
+    <div class="chart-box"><canvas id="c2"></canvas></div>
+  </section>
+
+  <section class="card finding">
+    <h2 id="h3">CoinGecko and Kraken prices</h2>
+    <p id="p3"></p><p class="how" id="m3"></p>
+    <div class="chart-box"><canvas id="c3"></canvas></div>
+  </section>
+
+  <section class="card finding">
+    <h2 id="h4">Bitcoin's share of the tracked market value</h2>
+    <p id="p4"></p><p class="how" id="m4"></p>
+    <div class="chart-box"><canvas id="c4"></canvas></div>
+  </section>
+
+  <section class="card finding">
+    <h2 id="h5">How far prices swung within a day</h2>
+    <p id="p5"></p><p class="how" id="m5"></p>
+    <div class="chart-box"><canvas id="c5"></canvas></div>
+  </section>
+</main>
+<footer>All numbers come from data/history.csv only. Dates are UTC.</footer>
+<script src="assets/vendor/chart.umd.min.js"></script>
+<script src="assets/js/common.js"></script>
+<script>
+DT.nav("trends.html");
+DT.chartDefaults();
+const $ = id => document.getElementById(id);
+const set = (id, html) => { $(id).innerHTML = html; };
+const charts = {};
+
+function draw(id, config) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), config);
+}
+function barChart(id, labels, values, label, yTitle, colorBySign = true) {
+  draw(id, {
+    type: "bar",
+    data: { labels, datasets: [{ label, data: values, borderRadius: 3,
+      backgroundColor: values.map(v => !colorBySign ? "#4f8cff" : v >= 0 ? "#2fbf71" : "#f2545b") }] },
+    options: { plugins: { legend: { display: false } },
+               scales: { y: { title: { display: true, text: yTitle } }, x: { ticks: { autoSkip: false, maxRotation: 70 } } } },
+  });
+}
+const pct = x => DT.fmtPct(x);
+
+DT.load().then(({ history }) => {
+  const dates = DT.dates(history);
+  const first = dates[0], last = dates[dates.length - 1];
+  const items = [...new Map(history.map(r => [r.item_id, r])).values()];
+  const byItem = new Map();
+  for (const r of history) { if (!byItem.has(r.item_id)) byItem.set(r.item_id, []); byItem.get(r.item_id).push(r); }
+  for (const rows of byItem.values()) rows.sort((a, b) => a.date.localeCompare(b.date));
+  const latestRows = history.filter(r => r.date === last);
+  set("intro", `A report on the history the tracker has built: ${history.length} rows for ${items.length} items over ` +
+    `${dates.length} day${dates.length === 1 ? "" : "s"} (${first} to ${last}). Every number on this page is computed in your browser from data/history.csv, so the page changes as the history grows.`);
+
+  // ---- Chart of each numeric value over the days, with an item picker. ----
+  const order = [...items].sort((a, b) => a.source.localeCompare(b.source) ||
+    (a.market_cap_rank ?? 1e9) - (b.market_cap_rank ?? 1e9) || a.item.localeCompare(b.item));
+  const topFive = latestRows.filter(r => r.market_cap_usd != null)
+    .sort((a, b) => b.market_cap_usd - a.market_cap_usd).slice(0, 5).map(r => r.item_id);
+  let picked = new Set(topFive);
+  $("picker").innerHTML = order.map(r =>
+    `<label><input type="checkbox" value="${DT.esc(r.item_id)}"> ${DT.esc(r.item)} <span class="muted">(${DT.esc(r.source)})</span></label>`).join("");
+  $("value-charts").innerHTML = DT.NUMERIC.map(n =>
+    `<div class="chart-card"><h3>${n.label}</h3><div class="chart-box"><canvas id="v-${n.key}"></canvas></div></div>`).join("");
+
+  function drawValues() {
+    for (const box of $("picker").querySelectorAll("input")) box.checked = picked.has(box.value);
+    const indexed = $("scale").value === "index";
+    const ids = order.map(r => r.item_id).filter(id => picked.has(id));
+    for (const n of DT.NUMERIC) {
+      const datasets = ids.map((id, i) => {
+        const rows = new Map(byItem.get(id).map(r => [r.date, r]));
+        const base = byItem.get(id).find(r => r[n.key] != null && r[n.key] !== 0);
+        const data = dates.map(d => {
+          const v = rows.get(d)?.[n.key];
+          if (v == null) return null;
+          return indexed ? (base ? v / base[n.key] * 100 : null) : v;
+        });
+        const it = byItem.get(id)[0];
+        return { label: `${it.item} (${it.source})`, data, borderColor: DT.COLORS[i % DT.COLORS.length],
+                 backgroundColor: DT.COLORS[i % DT.COLORS.length], tension: 0.2, pointRadius: 3, spanGaps: false };
+      }).filter(ds => ds.data.some(v => v != null));
+      draw(`v-${n.key}`, {
+        type: "line", data: { labels: dates, datasets },
+        options: {
+          plugins: { legend: { display: datasets.length <= 8, position: "bottom", labels: { boxWidth: 10 } },
+                     tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${indexed ? ctx.parsed.y.toFixed(2) : DT.fmt(ctx.parsed.y, n.fmt)}` } } },
+          scales: { y: { type: !indexed && ["usd", "big"].includes(n.fmt) ? "logarithmic" : "linear",
+                         title: { display: true, text: indexed ? "Index (first day = 100)" : n.label } } },
+        },
+      });
+    }
+  }
+  $("picker").addEventListener("change", e => {
+    if (e.target.checked) picked.add(e.target.value); else picked.delete(e.target.value);
+    drawValues();
+  });
+  $("scale").addEventListener("change", drawValues);
+  $("pick-top").addEventListener("click", () => { picked = new Set(topFive); drawValues(); });
+  $("pick-all").addEventListener("click", () => { picked = new Set(order.map(r => r.item_id)); drawValues(); });
+  $("pick-none").addEventListener("click", () => { picked = new Set(); drawValues(); });
+  drawValues();
+
+  // ---- Finding 1: rise and fall since the first run. ----
+  const changes = [...byItem.entries()].map(([id, rows]) => {
+    const withPrice = rows.filter(r => r.price_usd != null);
+    if (withPrice.length < 2) return null;
+    const a = withPrice[0], b = withPrice[withPrice.length - 1];
+    return { id, item: b.item, source: b.source, from: a, to: b, pct: (b.price_usd - a.price_usd) / a.price_usd * 100 };
+  }).filter(Boolean).sort((x, y) => y.pct - x.pct);
+  $("m1").textContent = "How it's computed: for each item, take price_usd on the first date it appears in history.csv and on the last date it appears, and compute (last - first) / first × 100. The chart shows that percent for every item, highest first.";
+  if (!changes.length) {
+    set("h1", `Too early to rank: the history has only one day of prices (${first})`);
+    set("p1", "Every item has a single price so far, so no item has risen or fallen yet. After the next run, this section ranks every item by its percent change since its first day.");
+  } else {
+    const up = changes[0], down = changes[changes.length - 1];
+    const rising = changes.filter(c => c.pct > 0).length;
+    set("h1", `${DT.esc(up.item)} rose the most since the first run (${pct(up.pct)}); ${DT.esc(down.item)} ${down.pct < 0 ? "fell the most" : "rose the least"} (${pct(down.pct)})`);
+    set("p1", `From ${up.from.date} to ${up.to.date}, ${DT.esc(up.item)} (${up.source}) went from ${DT.fmtUsd(up.from.price_usd)} to ${DT.fmtUsd(up.to.price_usd)}, a change of ${pct(up.pct)}. ` +
+      `${DT.esc(down.item)} (${down.source}) went from ${DT.fmtUsd(down.from.price_usd)} to ${DT.fmtUsd(down.to.price_usd)} (${pct(down.pct)}). ` +
+      `${rising} of ${changes.length} items are higher than on their first day and ${changes.length - rising} are lower or unchanged.`);
+  }
+  barChart("c1", changes.map(c => `${c.item.replace(/ \(Kraken.*\)/, "")} (${c.source})`), changes.map(c => +c.pct.toFixed(3)),
+    "Change since first run", "Percent change in price");
+
+  // ---- Finding 2: the biggest single move between two runs. ----
+  const pairs = dates.slice(1).map(d => DT.compare(history, d));
+  const allMoves = pairs.flatMap(c => c.moves.map(m => ({ ...m, date: c.date, prev: c.prev })));
+  const avgAbs = pairs.map(c => c.moves.length ? c.moves.reduce((s, m) => s + Math.abs(m.move_pct), 0) / c.moves.length : 0);
+  $("m2").textContent = "How it's computed: for every date after the first, each item's move is (price_usd on that date - price_usd on the previous date in history.csv) / the previous price × 100, the same rule as the daily issue. The heading reports the largest move by size. The chart shows, for each date, the average size (absolute value) of the moves of all items.";
+  if (!allMoves.length) {
+    set("h2", "No moves yet: the history needs a second day");
+    set("p2", `A move compares an item's price with its price on the previous run, and the history so far has only ${dates.length} day. The biggest move and the average move per day appear after the next run.`);
+  } else {
+    const big = allMoves.reduce((a, b) => Math.abs(b.move_pct) > Math.abs(a.move_pct) ? b : a);
+    const iMax = avgAbs.indexOf(Math.max(...avgAbs));
+    set("h2", `The biggest single move was ${DT.esc(big.item)} on ${big.date} (${pct(big.move_pct)})`);
+    set("p2", `${DT.esc(big.item)} (${big.source}) went from ${DT.fmtUsd(big.old_price)} on ${big.prev} to ${DT.fmtUsd(big.new_price)} on ${big.date}. ` +
+      `Across all ${allMoves.length} item moves in the history, the average size is ${(allMoves.reduce((s, m) => s + Math.abs(m.move_pct), 0) / allMoves.length).toFixed(2)}%. ` +
+      `The busiest day was ${pairs[iMax].date}, when the average item moved ${avgAbs[iMax].toFixed(2)}%.`);
+  }
+  barChart("c2", pairs.map(c => c.date), avgAbs.map(v => +v.toFixed(3)), "Average size of move", "Average absolute move (%)", false);
+
+  // ---- Finding 3: CoinGecko vs Kraken price gap on the latest date. ----
+  const cg = new Map(latestRows.filter(r => r.source === "coingecko").map(r => [r.symbol, r]));
+  const gaps = latestRows.filter(r => r.source === "kraken" && cg.has(r.symbol) && r.price_usd != null && cg.get(r.symbol).price_usd)
+    .map(r => ({ symbol: r.symbol, kr: r.price_usd, cg: cg.get(r.symbol).price_usd,
+                 gap: (r.price_usd - cg.get(r.symbol).price_usd) / cg.get(r.symbol).price_usd * 100 }))
+    .sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  $("m3").textContent = `How it's computed: on the latest date in history.csv (${last}), for each symbol that both sources report, gap = (Kraken price_usd - CoinGecko price_usd) / CoinGecko price_usd × 100. The chart shows the gap for each symbol.`;
+  if (!gaps.length) {
+    set("h3", "No coin is reported by both sources on the latest date");
+    set("p3", "This section compares the two sources' prices for the same coin once both sources have data on the same day.");
+  } else {
+    const avg = gaps.reduce((s, g) => s + Math.abs(g.gap), 0) / gaps.length;
+    const w = gaps[0];
+    set("h3", `CoinGecko and Kraken agree on price within ${Math.abs(w.gap).toFixed(2)}% for all ${gaps.length} shared coins`);
+    set("p3", `On ${last}, ${gaps.length} coins are tracked at both sources. The average gap is ${avg.toFixed(3)}%. The largest is ${w.symbol}: ${DT.fmtUsd(w.kr)} on Kraken versus ${DT.fmtUsd(w.cg)} on CoinGecko (${pct(w.gap)}). ` +
+      `Small gaps are expected because CoinGecko averages many exchanges and the two sources are read a few seconds apart.`);
+  }
+  barChart("c3", gaps.map(g => g.symbol), gaps.map(g => +g.gap.toFixed(4)), "Kraken vs CoinGecko", "Gap (%)");
+
+  // ---- Finding 4: Bitcoin's share of the tracked market value over the days. ----
+  const share = dates.map(d => {
+    const rows = history.filter(r => r.date === d && r.market_cap_usd != null);
+    const total = rows.reduce((s, r) => s + r.market_cap_usd, 0);
+    const btc = rows.find(r => r.item_id === "coingecko:bitcoin");
+    return btc && total ? btc.market_cap_usd / total * 100 : null;
+  });
+  const shareRows = dates.map(d => history.filter(r => r.date === d && r.market_cap_usd != null));
+  $("m4").textContent = "How it's computed: for each date in history.csv, add up market_cap_usd over every item that reports it (the CoinGecko coins), then divide Bitcoin's market_cap_usd by that total × 100. The chart shows that share for each date.";
+  const lastShare = share[share.length - 1], firstShare = share.find(v => v != null);
+  if (lastShare == null) {
+    set("h4", "No market values reported on the latest date");
+    set("p4", "Market values come from CoinGecko; this section appears once CoinGecko has data.");
+  } else {
+    const total = shareRows[shareRows.length - 1].reduce((s, r) => s + r.market_cap_usd, 0);
+    set("h4", `Bitcoin is ${lastShare.toFixed(1)}% of the market value of the ${shareRows[shareRows.length - 1].length} coins tracked`);
+    set("p4", `On ${last}, the tracked coins with a market cap are worth ${DT.fmtBig(total)} together, and Bitcoin alone is ${DT.fmtBig(total * lastShare / 100)}. ` +
+      (dates.length > 1 ? `On ${first} its share was ${firstShare.toFixed(1)}%, a change of ${(lastShare - firstShare >= 0 ? "+" : "") + (lastShare - firstShare).toFixed(2)} percentage points.`
+                        : "With one day of history there is no change to report yet; the chart adds a point each day."));
+  }
+  draw("c4", { type: "line", data: { labels: dates, datasets: [{ label: "Bitcoin share", data: share.map(v => v == null ? null : +v.toFixed(3)),
+    borderColor: "#f0b429", backgroundColor: "#f0b429", pointRadius: 4 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { title: { display: true, text: "Share of tracked market cap (%)" } } } } });
+
+  // ---- Finding 5: widest 24-hour trading range on the latest date. ----
+  const ranges = latestRows.filter(r => r.high_24h_usd != null && r.low_24h_usd)
+    .map(r => ({ item: r.item, source: r.source, hi: r.high_24h_usd, lo: r.low_24h_usd, pct: (r.high_24h_usd - r.low_24h_usd) / r.low_24h_usd * 100 }))
+    .sort((a, b) => b.pct - a.pct);
+  $("m5").textContent = `How it's computed: on the latest date in history.csv (${last}), for each item, range = (high_24h_usd - low_24h_usd) / low_24h_usd × 100. The chart shows the range for every item, widest first.`;
+  if (!ranges.length) {
+    set("h5", "No 24-hour highs and lows on the latest date");
+    set("p5", "This section appears once a source reports 24-hour highs and lows.");
+  } else {
+    const w = ranges[0], n = ranges[ranges.length - 1];
+    const median = [...ranges].sort((a, b) => a.pct - b.pct)[Math.floor(ranges.length / 2)].pct;
+    set("h5", `${DT.esc(w.item)} swung the most in the last 24 hours: ${w.pct.toFixed(2)}% from low to high`);
+    set("p5", `${DT.esc(w.item)} (${w.source}) traded between ${DT.fmtUsd(w.lo)} and ${DT.fmtUsd(w.hi)}. The narrowest range was ${DT.esc(n.item)} (${n.source}) at ${n.pct.toFixed(2)}%, ` +
+      `and the median item's range was ${median.toFixed(2)}%. Stablecoins such as Tether and USD Coin are built to stay near $1, so their ranges are close to zero.`);
+  }
+  barChart("c5", ranges.map(r => `${r.item.replace(/ \(Kraken.*\)/, "")} (${r.source})`), ranges.map(r => +r.pct.toFixed(3)),
+    "24-hour range", "High vs low (%)", false);
+}).catch(DT.showError);
+</script>
+</body>
+</html>
