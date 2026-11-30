@@ -58,6 +58,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); white-space: nowra
 
 .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .controls label { display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); font-size: 13px; }
+.controls label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; color: var(--ink); }
 select, input[type="search"], input[type="number"], button {
   font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 6px; padding: 6px 10px;

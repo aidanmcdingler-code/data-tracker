@@ -29,7 +29,7 @@
       </label>
       <label>Search item names <input id="f-search" type="search" placeholder="e.g. bitcoin"></label>
       <label>Sort by <select id="f-sort"></select></label>
-      <label>&nbsp;<span><input type="checkbox" id="f-starred"> Shortlist only</span></label>
+      <label class="check"><input type="checkbox" id="f-starred"> Shortlist only</label>
       <label>&nbsp;<button type="button" id="reset">Reset</button></label>
     </div>
   </div>
@@ -85,19 +85,21 @@ function render() {
   const [key, dir] = sortSel.value.split(":");
   const arrow = k => k === key ? (dir === "asc" ? " ▲" : " ▼") : "";
   $("head").innerHTML = `<tr><th></th><th class="sortable" data-key="item">Item${arrow("item")}</th><th>Source</th>` +
-    DT.NUMERIC.map(n => `<th class="num sortable" data-key="${n.key}">${n.label}${arrow(n.key)}</th>`).join("") + "</tr>";
+    DT.NUMERIC.map(n => `<th class="num sortable" data-key="${n.key}">${n.label}${arrow(n.key)}</th>`).join("") + "<th>As of</th></tr>";
   $("count").textContent = `${rows.length} of ${latestRows.length} items · latest values from ${latestDate} · ${shortlist.size} on your shortlist`;
   $("rows").innerHTML = rows.map(r => `<tr>
       <td><button class="star ${shortlist.has(r.item_id) ? "on" : ""}" data-id="${DT.esc(r.item_id)}" title="Save to shortlist" aria-label="Save ${DT.esc(r.item)} to shortlist">★</button></td>
       <td>${DT.esc(r.item)}<span class="tag">${DT.esc(r.symbol)}</span></td><td>${DT.esc(r.source)}</td>
       ${DT.NUMERIC.map(n => `<td class="num ${n.fmt === "pct" ? DT.cls(r[n.key]) : ""}">${DT.fmt(r[n.key], n.fmt)}</td>`).join("")}
-    </tr>`).join("") || `<tr><td colspan="${DT.NUMERIC.length + 3}" class="muted">No items match these filters.</td></tr>`;
+      <td class="${r.date === latestDate ? "muted" : "fail"}">${r.date}</td>
+    </tr>`).join("") || `<tr><td colspan="${DT.NUMERIC.length + 4}" class="muted">No items match these filters.</td></tr>`;
 }
 
 DT.load().then(({ history }) => {
   const all = DT.dates(history);
   latestDate = all[all.length - 1] || "";
-  latestRows = history.filter(r => r.date === latestDate);
+  // Each item's most recent row, so an item whose source failed on the latest date still shows its last values.
+  latestRows = DT.latestPerItem(history);
   const opts = (sel, values) => sel.insertAdjacentHTML("beforeend",
     values.map(v => `<option value="${DT.esc(v)}">${DT.esc(v)}</option>`).join(""));
   opts($("f-source"), [...new Set(latestRows.map(r => r.source))].sort());

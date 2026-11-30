@@ -97,6 +97,19 @@ const DT = (() => {
     };
   }
 
+  // Each item's most recent row (so an item from a source that failed today still shows its last values).
+  function latestPerItem(history) {
+    const m = new Map();
+    for (const r of history) { const o = m.get(r.item_id); if (!o || r.date > o.date) m.set(r.item_id, r); }
+    return [...m.values()];
+  }
+  // The row of the same item on the history date just before `row.date`, if it has one.
+  function previousRow(history, row) {
+    const earlier = dates(history).filter(d => d < row.date);
+    const prev = earlier[earlier.length - 1];
+    return prev ? history.find(r => r.date === prev && r.item_id === row.item_id) || null : null;
+  }
+
   function fmtUsd(x) {
     if (x == null) return "–";
     const a = Math.abs(x);
@@ -150,6 +163,6 @@ const DT = (() => {
       `<div class="card fail">Could not load the data files: ${esc(err.message || err)}</div>`);
   }
 
-  return { nav, load, parseCSV, dates, compare, NUMERIC, TOP_N, fmt, fmtUsd, fmtBig, fmtPct, fmtInt, cls,
+  return { nav, load, parseCSV, dates, compare, latestPerItem, previousRow, NUMERIC, TOP_N, fmt, fmtUsd, fmtBig, fmtPct, fmtInt, cls,
            change, esc, fmtRunTime, COLORS, chartDefaults, showError };
 })();

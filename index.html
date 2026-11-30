@@ -65,13 +65,16 @@ DT.load().then(({ status, history }) => {
   $("sources").innerHTML = status.sources.map(s =>
     `<tr><td>${DT.esc(s.name)}</td><td class="${s.ok ? "ok" : "fail"}">${s.ok ? "OK" : "Failed"}</td><td class="num">${DT.fmtInt(s.count)}</td></tr>`).join("");
 
-  const all = DT.dates(history);
-  if (!all.length) { $("values").innerHTML = '<tr><td class="muted">No data yet.</td></tr>'; return; }
-  const latest = all[all.length - 1];
+  if (!history.length) { $("values").innerHTML = '<tr><td class="muted">No data yet.</td></tr>'; return; }
+  // Everything below describes the latest run, the same date as the status file and the daily issue.
+  const latest = status.run_time.slice(0, 10);
   const c = DT.compare(history, latest);
 
   // Biggest moves.
-  if (!c.prev) {
+  if (!c.today.size) {
+    $("moves-note").textContent = `The latest run (${latest}) got no data from any source, so there are no moves to report. Every item counts as disappeared until a source returns data again.`;
+    $("moves").innerHTML = '<tr><td colspan="6" class="muted">No moves in the latest run.</td></tr>';
+  } else if (!c.prev) {
     $("moves-note").textContent = `This is the first day of data (${latest}), so there is no previous run to compare with yet. Moves will appear after the next run.`;
     $("moves").innerHTML = '<tr><td colspan="6" class="muted">No moves yet.</td></tr>';
   } else {
@@ -85,20 +88,25 @@ DT.load().then(({ status, history }) => {
   $("appeared-gone").innerHTML = `<p>Appeared since the previous run: ${names(c.appeared)}.<br>Disappeared since the previous run: ${names(c.disappeared)}.</p>`;
 
   // Latest values of every item, each with its change since the previous run.
-  $("values-note").textContent = c.prev
-    ? `Values from the latest run (${latest}). Underneath each value is its change since the previous run (${c.prev}): percent for amounts, points for the 24h change, and places for the rank.`
-    : `Values from the first run (${latest}). Changes since the previous run will show from the next run on.`;
-  $("values-head").innerHTML = `<tr><th>Item</th><th>Source</th>${DT.NUMERIC.map(n => `<th class="num">${n.label}</th>`).join("")}</tr>`;
-  const rows = [...c.today.values()].sort((a, b) => a.source.localeCompare(b.source) ||
+  // Every item's latest values: its row in the latest run, or its most recent row if its source
+  // returned nothing in the latest run (marked with the date of that row).
+  const rows = DT.latestPerItem(history.filter(r => r.date <= latest)).sort((a, b) => a.source.localeCompare(b.source) ||
     (a.market_cap_rank ?? 1e9) - (b.market_cap_rank ?? 1e9) || a.item.localeCompare(b.item));
+  const stale = rows.filter(r => r.date !== latest).length;
+  $("values-note").textContent = (c.prev
+    ? `Values from the latest run (${latest}). Underneath each value is its change since the previous run (${c.prev}): percent for amounts, points for the 24h change, and places for the rank.`
+    : `Values from the first run (${latest}). Changes since the previous run will show from the next run on.`) +
+    (stale ? ` ${stale} item${stale === 1 ? "" : "s"} had no data in the latest run; their last values are shown with the date they are from.` : "");
+  $("values-head").innerHTML = `<tr><th>Item</th><th>Source</th>${DT.NUMERIC.map(n => `<th class="num">${n.label}</th>`).join("")}</tr>`;
   $("values").innerHTML = rows.map(r => {
-    const old = c.before.get(r.item_id);
+    const old = DT.previousRow(history, r);
     const cells = DT.NUMERIC.map(n => {
       const ch = DT.change(n, r, old);
-      const sub = c.prev ? `<span class="chg ${ch ? ch.dir : "flat"}">${ch ? ch.text : "–"}</span>` : "";
+      const sub = old ? `<span class="chg ${ch ? ch.dir : "flat"}">${ch ? ch.text : "–"}</span>` : "";
       return `<td class="num">${DT.fmt(r[n.key], n.fmt)}${sub}</td>`;
     }).join("");
-    return `<tr><td>${DT.esc(r.item)}<span class="tag">${DT.esc(r.symbol)}</span></td><td>${DT.esc(r.source)}</td>${cells}</tr>`;
+    const asOf = r.date !== latest ? `<span class="tag">as of ${r.date}</span>` : "";
+    return `<tr><td>${DT.esc(r.item)}<span class="tag">${DT.esc(r.symbol)}</span>${asOf}</td><td>${DT.esc(r.source)}</td>${cells}</tr>`;
   }).join("");
 }).catch(DT.showError);
 </script>
