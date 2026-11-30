@@ -216,7 +216,9 @@ DT.load().then(({ history }) => {
   });
   const shareRows = dates.map(d => history.filter(r => r.date === d && r.market_cap_usd != null));
   $("m4").textContent = "How it's computed: for each date in history.csv, add up market_cap_usd over every item that reports it (the CoinGecko coins), then divide Bitcoin's market_cap_usd by that total × 100. The chart shows that share for each date.";
-  const lastShare = share[share.length - 1], firstShare = share.find(v => v != null);
+  const lastShare = share[share.length - 1];
+  const firstIdx = share.findIndex(v => v != null);
+  const firstShare = share[firstIdx], firstShareDate = dates[firstIdx];
   if (lastShare == null) {
     set("h4", "No market values reported on the latest date");
     set("p4", "Market values come from CoinGecko; this section appears once CoinGecko has data.");
@@ -224,7 +226,7 @@ DT.load().then(({ history }) => {
     const total = shareRows[shareRows.length - 1].reduce((s, r) => s + r.market_cap_usd, 0);
     set("h4", `Bitcoin is ${lastShare.toFixed(1)}% of the market value of the ${shareRows[shareRows.length - 1].length} coins tracked`);
     set("p4", `On ${last}, the tracked coins with a market cap are worth ${DT.fmtBig(total)} together, and Bitcoin alone is ${DT.fmtBig(total * lastShare / 100)}. ` +
-      (dates.length > 1 ? `On ${first} its share was ${firstShare.toFixed(1)}%, a change of ${(lastShare - firstShare >= 0 ? "+" : "") + (lastShare - firstShare).toFixed(2)} percentage points.`
+      (firstShareDate !== last ? `On ${firstShareDate} its share was ${firstShare.toFixed(1)}%, a change of ${(lastShare - firstShare >= 0 ? "+" : "") + (lastShare - firstShare).toFixed(2)} percentage points.`
                         : "With one day of history there is no change to report yet; the chart adds a point each day."));
   }
   draw("c4", { type: "line", data: { labels: dates, datasets: [{ label: "Bitcoin share", data: share.map(v => v == null ? null : +v.toFixed(3)),
@@ -241,10 +243,10 @@ DT.load().then(({ history }) => {
     set("p5", "This section appears once a source reports 24-hour highs and lows.");
   } else {
     const w = ranges[0], n = ranges[ranges.length - 1];
-    const median = [...ranges].sort((a, b) => a.pct - b.pct)[Math.floor(ranges.length / 2)].pct;
+    const median = DT.median(ranges.map(r => r.pct));
     set("h5", `${DT.esc(w.item)} swung the most in the last 24 hours: ${w.pct.toFixed(2)}% from low to high`);
     set("p5", `${DT.esc(w.item)} (${w.source}) traded between ${DT.fmtUsd(w.lo)} and ${DT.fmtUsd(w.hi)}. The narrowest range was ${DT.esc(n.item)} (${n.source}) at ${n.pct.toFixed(2)}%, ` +
-      `and the median item's range was ${median.toFixed(2)}%. Stablecoins such as Tether and USD Coin are built to stay near $1, so their ranges are close to zero.`);
+      `and the median range across the ${ranges.length} items was ${median.toFixed(2)}%.`);
   }
   barChart("c5", ranges.map(r => `${r.item.replace(/ \(Kraken.*\)/, "")} (${r.source})`), ranges.map(r => +r.pct.toFixed(3)),
     "24-hour range", "High vs low (%)", false);

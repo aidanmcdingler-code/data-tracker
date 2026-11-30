@@ -110,6 +110,14 @@ const DT = (() => {
     return prev ? history.find(r => r.date === prev && r.item_id === row.item_id) || null : null;
   }
 
+  // Median: the middle value, or the mean of the two middle values when the count is even.
+  function median(values) {
+    if (!values.length) return null;
+    const v = [...values].sort((a, b) => a - b);
+    const m = Math.floor(v.length / 2);
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  }
+
   function fmtUsd(x) {
     if (x == null) return "–";
     const a = Math.abs(x);
@@ -163,6 +171,6 @@ const DT = (() => {
       `<div class="card fail">Could not load the data files: ${esc(err.message || err)}</div>`);
   }
 
-  return { nav, load, parseCSV, dates, compare, latestPerItem, previousRow, NUMERIC, TOP_N, fmt, fmtUsd, fmtBig, fmtPct, fmtInt, cls,
+  return { nav, load, parseCSV, dates, compare, latestPerItem, previousRow, median, NUMERIC, TOP_N, fmt, fmtUsd, fmtBig, fmtPct, fmtInt, cls,
            change, esc, fmtRunTime, COLORS, chartDefaults, showError };
 })();
