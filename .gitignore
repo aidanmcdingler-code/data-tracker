@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+submission.txt
+*submission*.txt
+Job Watcher*.txt
+Data Tracker*.txt
