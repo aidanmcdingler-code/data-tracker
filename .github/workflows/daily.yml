@@ -43,3 +43,8 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+
+      - name: Run the tests on the committed code and data
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
