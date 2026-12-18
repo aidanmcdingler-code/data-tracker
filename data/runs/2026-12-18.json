@@ -1,0 +1,16 @@
+{
+  "run_time": "2026-12-18T01:40:22Z",
+  "date": "2026-12-18",
+  "sources": [
+    {
+      "name": "coingecko",
+      "ok": true,
+      "count": 15
+    },
+    {
+      "name": "kraken",
+      "ok": true,
+      "count": 12
+    }
+  ]
+}
