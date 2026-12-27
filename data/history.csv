@@ -701,3 +701,30 @@ date,item_id,item,source,symbol,quote_currency,price_usd,change_24h_pct,high_24h
 2026-12-26,kraken:sol-usd,Solana (Kraken SOL/USD),kraken,SOL,USD,60.37,,61.81,59.51,13548938.17,,,25252
 2026-12-26,kraken:xlm-usd,Stellar (Kraken XLM/USD),kraken,XLM,USD,0.116034,,0.119347,0.114334,1770182.46,,,6035
 2026-12-26,kraken:xrp-usd,XRP (Kraken XRP/USD),kraken,XRP,USD,0.80779,,0.82372,0.7974,17542146.36,,,18364
+2026-12-27,coingecko:avalanche-2,Avalanche,coingecko,AVAX,USD,5.73,-3.19759,5.91,5.68,104721789,2562223810,29,
+2026-12-27,coingecko:binancecoin,BNB,coingecko,BNB,USD,466.72,-0.0958,467.89,458.5,300817614,61381274083,5,
+2026-12-27,coingecko:bitcoin,Bitcoin,coingecko,BTC,USD,49237,-1.54977,50078,48698,15603355417,990887358920,1,
+2026-12-27,coingecko:cardano,Cardano,coingecko,ADA,USD,0.126542,-3.32333,0.130762,0.126197,170921153,4760365775,19,
+2026-12-27,coingecko:chainlink,Chainlink,coingecko,LINK,USD,7.79,-2.17705,7.96,7.74,89972119,6060844617,16,
+2026-12-27,coingecko:dogecoin,Dogecoin,coingecko,DOGE,USD,0.04861722,-3.35495,0.050213,0.04862527,215935439,7642747318,14,
+2026-12-27,coingecko:ethereum,Ethereum,coingecko,ETH,USD,1579.13,-0.76038,1590.23,1552.81,4939529596,193193474461,2,
+2026-12-27,coingecko:litecoin,Litecoin,coingecko,LTC,USD,41.97,-0.7744,42.29,41.49,119080971,3272622364,24,
+2026-12-27,coingecko:polkadot,Polkadot,coingecko,DOT,USD,0.537385,-4.05892,0.559585,0.532478,44701468,923633588,67,
+2026-12-27,coingecko:ripple,XRP,coingecko,XRP,USD,0.801484,-2.18551,0.818219,0.798673,610547550,51092070420,6,
+2026-12-27,coingecko:solana,Solana,coingecko,SOL,USD,59.79,-2.68805,61.32,59.56,1159385847,35673234854,7,
+2026-12-27,coingecko:stellar,Stellar,coingecko,XLM,USD,0.115429,-2.87421,0.119184,0.11452,59397321,4129732986,21,
+2026-12-27,coingecko:tether,Tether,coingecko,USDT,USD,0.999272,-0.01628,0.999509,0.999218,23683801391,169803922940,3,
+2026-12-27,coingecko:tron,TRON,coingecko,TRX,USD,0.286384,0.08681,0.286556,0.285649,134785228,27237810711,9,
+2026-12-27,coingecko:usd-coin,USDC,coingecko,USDC,USD,0.999635,-0.01416,0.999899,0.999599,6116161480,69313803018,4,
+2026-12-27,kraken:ada-usd,Cardano (Kraken ADA/USD),kraken,ADA,USD,0.12649,,0.130772,0.125816,1287057.71,,,4246
+2026-12-27,kraken:atom-usd,Cosmos (Kraken ATOM/USD),kraken,ATOM,USD,0.9348,,0.9635,0.9327,45901.86,,,759
+2026-12-27,kraken:avax-usd,Avalanche (Kraken AVAX/USD),kraken,AVAX,USD,5.729,,5.921,5.68,1088727.68,,,2813
+2026-12-27,kraken:btc-usd,Bitcoin (Kraken BTC/USD),kraken,BTC,USD,49263.4,,50085.4,48627.7,167762390.33,,,121010
+2026-12-27,kraken:doge-usd,Dogecoin (Kraken DOGE/USD),kraken,DOGE,USD,0.0485855,,0.0502718,0.0484629,1470346.28,,,4571
+2026-12-27,kraken:dot-usd,Polkadot (Kraken DOT/USD),kraken,DOT,USD,0.5378,,0.5607,0.5325,660270,,,6477
+2026-12-27,kraken:eth-usd,Ethereum (Kraken ETH/USD),kraken,ETH,USD,1579.87,,1591.11,1551.26,47343111.94,,,33424
+2026-12-27,kraken:link-usd,Chainlink (Kraken LINK/USD),kraken,LINK,USD,7.78998,,7.96382,7.73,1200634.27,,,3265
+2026-12-27,kraken:ltc-usd,Litecoin (Kraken LTC/USD),kraken,LTC,USD,42.05,,42.36,41.48,2714824.37,,,9785
+2026-12-27,kraken:sol-usd,Solana (Kraken SOL/USD),kraken,SOL,USD,59.82,,61.46,59.51,10298692.94,,,23841
+2026-12-27,kraken:xlm-usd,Stellar (Kraken XLM/USD),kraken,XLM,USD,0.115498,,0.119086,0.114334,1712725.67,,,5645
+2026-12-27,kraken:xrp-usd,XRP (Kraken XRP/USD),kraken,XRP,USD,0.80183,,0.81954,0.7974,14808512.09,,,16927
